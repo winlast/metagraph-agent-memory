@@ -63,6 +63,17 @@ store = MetagraphStore(AsyncMetagraphClient, root=("tutor", "alice"))
 graph = builder.compile(store=store)
 ```
 
+Простой текстовый запрос переводится в Structured Query API:
+
+```python
+result = await client.query_text(
+    'for $s in elements("Student") where $s.Course >= 2 '
+    'return {studentId: $s.Id, name: $s.Name}',
+    revision=12,
+)
+print(result.rows)
+```
+
 SDK описывает все 16 HTTP-операций из выданного OpenAPI. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
 
 ## Дополнительные сценарии

@@ -12,6 +12,7 @@ import httpx
 from pydantic import TypeAdapter, ValidationError
 
 from . import models as m
+from .query_text import compile_query
 
 T = TypeVar("T")
 GepId = str | int
@@ -219,10 +220,11 @@ class AsyncMetagraphClient:
         *,
         revision: int | None = None,
     ) -> m.StructuredQueryResponse:
-        """Delegate MetaQuery source to an explicitly configured executor."""
-        if self.text_executor is None:
-            raise MetagraphError("Configure text_executor for the separate MetaQuery module")
-        return await self.text_executor(text, revision)
+        """Translate the built-in subset or use the configured MetaQuery executor."""
+        if self.text_executor is not None:
+            return await self.text_executor(text, revision)
+        query = compile_query(text, revision=revision)
+        return query.project(await self.query(query.request))
 
     async def history(
         self,

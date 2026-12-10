@@ -168,6 +168,11 @@ async def graph_demo(base_url):
             conflict = exc.status
         after = status(await client.get_element(task.id))
         old = status(await client.get_element(task.id, revision=base))
+        text_query = await client.query_text(
+            f'for $t in elements("Task") where $t.Id = {json.dumps(task.id)} '
+            "return {task: $t.Id, status: $t.status}",
+            revision=approved.committed_revision,
+        )
         events = await client.events(base, event_types=["ProposalCommitted"])
         report = {
             "task": task.id,
@@ -181,6 +186,7 @@ async def graph_demo(base_url):
             "historical": old,
             "stale_http_status": conflict,
             "committed_events": len(events),
+            "text_query": text_query.rows,
         }
         if (before, after, old, conflict) != ("В работе", "Готова", "В работе", 409):
             raise RuntimeError(f"Unexpected demo result: {report}")
