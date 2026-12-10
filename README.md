@@ -10,15 +10,17 @@ Python 3.12+ и Docker Compose. Из корня репозитория:
 
 ```bash
 docker compose up --build --wait
-docker compose exec -T sandbox metagraph-demo solve --user new-user
-docker compose exec -T sandbox metagraph-demo learn
+demo_user="demo-$(date +%s)"
+docker compose exec -T sandbox metagraph-demo solve --user "$demo_user"
+docker compose exec -T sandbox metagraph-demo learn --user "$demo_user"
 docker compose restart sandbox
 docker compose up --wait
-docker compose exec -T sandbox metagraph-demo solve
+docker compose exec -T sandbox metagraph-demo solve --user "$demo_user"
+docker compose exec -T sandbox metagraph-demo solve --user "other-$demo_user"
 docker compose exec -T sandbox metagraph-demo graph
 ```
 
-Первый вызов просит уточнить язык. После записи и перезапуска контейнера `solve` выдаёт решение на Python и ключ `preferred-language`. Для новой демонстрации задайте своё значение `--user` в командах сохранения и чтения. Данные живут в томе Compose. Для работы после сборки образа интернет и ключи LLM не требуются. Код решения в демонстрации выдаёт детерминированный узел LangGraph.
+Первый вызов просит уточнить язык. После записи и перезапуска контейнера `solve` выдаёт решение на Python и ключ `preferred-language`. Для другого пользователя ключ равен `null`. Данные сохраняются в томе Compose. После сборки образа сценарий работает локально. Код решения выдаёт детерминированный узел LangGraph.
 
 Без Docker:
 
@@ -74,7 +76,7 @@ result = await client.query_text(
 print(result.rows)
 ```
 
-SDK описывает все 16 HTTP-операций из выданного OpenAPI. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
+SDK поддерживает 16 HTTP-операций Metagraph Central Storage API 1.0.0. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
 
 ## Автономный отчёт по всему сценарию
 
@@ -87,7 +89,7 @@ metagraph-showcase --output showcase.html --json showcase.json
 вызывает LangGraph в отдельных процессах Python и перезапускает сам сервер.
 Файл `showcase.html` содержит наблюдаемые ответы, источники фактов, ревизии
 и журнал HTTP из этого прогона. Его можно открыть без интернета и запущенного
-бэкенда. Для показа используются синтетические пользователи. Тела и адреса
+бэкенда. В сценарии используются синтетические пользователи. Тела и адреса
 HTTP-запросов в журнал не записываются.
 
 Для одного чтения с трассировкой:
@@ -127,8 +129,6 @@ python -m build --wheel
 python scripts/evaluate.py --output /tmp/metagraph-evaluation.json
 ```
 
-- [План и использованные материалы](PLAN.md)
 - [Устройство SDK, интеграция и границы контракта](docs/architecture.md)
 - [Методика и результаты поиска](docs/evaluation.md)
-- [Сценарий защиты и демонстрации](docs/defense.md)
-- [Выбор подхода и доработки по результатам проверок](docs/decisions.md)
+- [Архитектурные решения](docs/decisions.md)
