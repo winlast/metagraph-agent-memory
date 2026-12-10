@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from math import isfinite
 from typing import Self, TypeVar
 from urllib.parse import quote
 
@@ -12,6 +13,7 @@ import httpx
 from pydantic import TypeAdapter, ValidationError
 
 from . import models as m
+from ._resilience import CircuitBreakerConfig, _CircuitBreaker
 from .query_text import compile_query
 
 T = TypeVar("T")
@@ -19,12 +21,15 @@ GepId = str | int
 TextExecutor = Callable[[str, int | None], Awaitable[m.StructuredQueryResponse]]
 LOG = logging.getLogger(__name__)
 API = "/api/v1"
+_RETRYABLE_STATUS = {408, 429, 500, 502, 503, 504}
+_UPSTREAM_FAILURE = {500, 502, 503, 504}
 
 
 class MetagraphError(RuntimeError):
-    def __init__(self, message: str, *, status: int | None = None):
+    def __init__(self, message: str, *, status: int | None = None, detail: object = None):
         super().__init__(message)
         self.status = status
+        self.detail = detail
 
 
 class NotFound(MetagraphError):
@@ -43,6 +48,28 @@ class InvalidResponse(MetagraphError):
     pass
 
 
+class CircuitOpenError(MetagraphError):
+    """The circuit is cooling down or another recovery request is in flight."""
+
+    def __init__(self, retry_after: float):
+        super().__init__("Metagraph circuit is open")
+        self.retry_after = retry_after
+
+
+def _is_outage(error: MetagraphError) -> bool:
+    return error.status in _UPSTREAM_FAILURE or isinstance(
+        error.__cause__,
+        (
+            httpx.NetworkError,
+            httpx.ConnectTimeout,
+            httpx.ReadTimeout,
+            httpx.WriteTimeout,
+            httpx.RemoteProtocolError,
+            httpx.ProxyError,
+        ),
+    )
+
+
 class AsyncMetagraphClient:
     def __init__(
         self,
@@ -54,9 +81,20 @@ class AsyncMetagraphClient:
         transport: httpx.AsyncBaseTransport | None = None,
         trust_env: bool = True,
         text_executor: TextExecutor | None = None,
+        circuit_breaker: CircuitBreakerConfig | None = None,
     ):
-        if timeout <= 0 or not 0 <= retries <= 5:
-            raise ValueError("timeout must be positive and retries must be between 0 and 5")
+        url = httpx.URL(base_url)
+        if url.scheme not in {"http", "https"} or not url.host or url.query or url.fragment:
+            raise ValueError("base_url must be an absolute HTTP(S) URL without a query or fragment")
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, (int, float))
+            or not isfinite(timeout)
+            or timeout <= 0
+        ):
+            raise ValueError("timeout must be finite and positive")
+        if type(retries) is not int or not 0 <= retries <= 5:
+            raise ValueError("retries must be an integer between 0 and 5")
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         self._http = httpx.AsyncClient(
             base_url=base_url.rstrip("/") + "/",
@@ -67,6 +105,7 @@ class AsyncMetagraphClient:
         )
         self.retries = retries
         self.text_executor = text_executor
+        self._circuit = _CircuitBreaker(circuit_breaker) if circuit_breaker else None
 
     async def __aenter__(self) -> Self:
         return self
@@ -88,6 +127,41 @@ class AsyncMetagraphClient:
         read: bool = False,
     ) -> T:
         attempts = 1 + (self.retries if read or method == "GET" else 0)
+        circuit = self._circuit
+        if circuit is None:
+            return await self._exchange(method, path, response_type, attempts, body, params)
+        permit = circuit.admit()
+        if permit is None:
+            raise CircuitOpenError(circuit.retry_after)
+
+        outage = None
+        try:
+            result = await self._exchange(
+                method,
+                path,
+                response_type,
+                1 if permit.probe else attempts,
+                body,
+                params,
+            )
+        except MetagraphError as error:
+            outage = _is_outage(error)
+            raise
+        else:
+            outage = False
+            return result
+        finally:
+            circuit.complete(permit, outage)
+
+    async def _exchange(
+        self,
+        method: str,
+        path: str,
+        response_type: type[T],
+        attempts: int,
+        body: m.WireModel | None,
+        params: dict | None,
+    ) -> T:
         query = {key: value for key, value in (params or {}).items() if value is not None}
         for attempt in range(attempts):
             if attempt:
@@ -105,11 +179,15 @@ class AsyncMetagraphClient:
                 continue
             status = response.status_code
             LOG.debug("Metagraph %s status=%d attempt=%d", method, status, attempt + 1)
-            if status in {429, 502, 503, 504} and attempt + 1 < attempts:
+            if status in _RETRYABLE_STATUS and attempt + 1 < attempts:
                 continue
             if not response.is_success:
                 error = {404: NotFound, 409: Conflict}.get(status, MetagraphError)
-                raise error(f"{method}: HTTP {status}", status=status)
+                try:
+                    detail = response.json()
+                except ValueError:
+                    detail = None
+                raise error(f"{method}: HTTP {status}", status=status, detail=detail)
             try:
                 return TypeAdapter(response_type).validate_json(response.content)
             except ValidationError as exc:

@@ -78,6 +78,19 @@ print(result.rows)
 
 SDK поддерживает 16 HTTP-операций Metagraph Central Storage API 1.0.0. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
 
+При длительных сбоях внешнего сервера можно включить Circuit Breaker.
+Он временно прекращает обращения после серии неуспешных операций и допускает
+один пробный запрос по истечении паузы.
+
+```python
+from metagraph_memory import AsyncMetagraphClient, CircuitBreakerConfig
+
+client = AsyncMetagraphClient(
+    "http://127.0.0.1:5080",
+    circuit_breaker=CircuitBreakerConfig(failure_threshold=5, recovery_seconds=30),
+)
+```
+
 ## Автономный отчёт по всему сценарию
 
 ```bash
@@ -128,6 +141,17 @@ ruff check src tests scripts
 python -m build --wheel
 python scripts/evaluate.py --output /tmp/metagraph-evaluation.json
 ```
+
+Для проверки конкретного сервера можно запустить тест чтения:
+
+```bash
+METAGRAPH_TEST_URL=http://127.0.0.1:5080 python -m pytest -q tests/test_external_storage.py
+```
+
+Проверяются состояние сервиса, текущая ревизия и структурированный запрос
+на закреплённой ревизии. Если нужен Bearer-токен, задайте
+`METAGRAPH_TEST_BEARER_TOKEN` в окружении. При отсутствии адреса внешний тест
+пропускается.
 
 - [Устройство SDK, интеграция и границы контракта](docs/architecture.md)
 - [Методика и результаты поиска](docs/evaluation.md)
