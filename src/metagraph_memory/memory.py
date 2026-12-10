@@ -264,6 +264,30 @@ class Memory:
         history = await self.history(scope, key, kind=kind, revision=snapshot)
         return MemoryRecall(scope, key, kind, snapshot, history[-1] if history else None)
 
+    async def recall_many(
+        self,
+        scope: m.MemoryScopeDto,
+        keys: Sequence[str],
+        *,
+        kind: MemoryKind = "Semantic",
+        revision: int | None = None,
+    ) -> list[MemoryRecall]:
+        """Read several facts in input order with provenance from one snapshot."""
+        if isinstance(keys, (str, bytes)):
+            raise TypeError("Pass a sequence of memory keys")
+        keys = tuple(keys)
+        _validate_scope(scope)
+        for key in keys:
+            _key_tag(key)
+        if not keys:
+            return []
+        snapshot = (await self.client.head()).revision if revision is None else revision
+        results = {
+            key: await self.recall(scope, key, kind=kind, revision=snapshot)
+            for key in dict.fromkeys(keys)
+        }
+        return [results[key] for key in keys]
+
     async def search(
         self,
         scope: m.MemoryScopeDto,

@@ -133,6 +133,11 @@
         </div>
         <p class="source" id="other-history"></p>
       </section>
+      <section id="snapshot" hidden>
+        <h1>Два факта в одном снимке контекста</h1>
+        <div class="columns" id="snapshot-columns"></div>
+        <p class="source">Каждая колонка получена вызовом Memory.recall_many на одной ревизии.</p>
+      </section>
       <section id="graph" hidden>
         <h1>Согласование изменения в метаграфе</h1>
         <div class="columns">
@@ -173,7 +178,8 @@
       add(box, "dd", value ?? "не указано");
     }
     const views = [["restart","Перезапуск"],["evidence","Источник ответа"],
-                   ["versions","Ревизии"],["graph","Согласование"],["http","HTTP-журнал"]];
+                   ["versions","Ревизии"],["snapshot","Контекст"],
+                   ["graph","Согласование"],["http","HTTP-журнал"]];
     const select = (name) => {
       for (const [id] of views) byId(id).hidden = (id !== name);
       for (const button of byId("nav").children) button.setAttribute("aria-pressed",button.dataset.view === name);
@@ -225,6 +231,16 @@
     });
     pickSnapshot(0);
     write("other-history",`В соседнем пространстве после удаления сохранился факт: ${data.history.other.value}.`);
+    for (const [label, rows] of [["Прежний контекст",data.context.before],
+                                 ["Текущий контекст",data.context.after]]) {
+      const col = add(byId("snapshot-columns"),"div",undefined,"detail");
+      add(col,"h2",label+" · r"+rows[0].snapshotRevision);
+      const fields = add(col,"dl",undefined,"pairs");
+      for (const row of rows) {
+        const name = row.key === "language" ? "Язык" : "Формат";
+        pair(fields,name+" · "+row.source,`${row.value} · ${row.recordId} · r${row.recordRevision}`);
+      }
+    }
     const g = data.graph;
     write("project-label","Project");
     write("project-id",g.project);

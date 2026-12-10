@@ -16,6 +16,9 @@ from importlib.resources import files
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .client import AsyncMetagraphClient
+from .memory import Memory
+from .models import MemoryScopeDto
 from .replay import capture
 from .sandbox import serve
 
@@ -75,6 +78,29 @@ def _demo(url: str, action: str, user: str = PRIMARY_USER, *, trace: bool = Fals
     return json.loads(child.stdout)
 
 
+async def _capture_context(url: str) -> dict:
+    scope = MemoryScopeDto(
+        agent_id="tutor", user_id=PRIMARY_USER, session_id="audit", task_id="word-count"
+    )
+    keys = ("language", "format")
+    async with AsyncMetagraphClient(url, trust_env=False) as client:
+        memory = Memory(client)
+        await memory.put(
+            scope, "language", {"text": "Python"}, kind="Working", source="Условия задачи"
+        )
+        original = await memory.put(
+            scope, "format", {"text": "JSON"}, kind="Working", source="Условия задачи"
+        )
+        await memory.update(scope, "language", {"text": "Rust"}, kind="Working", source="Уточнение")
+        await memory.update(scope, "format", {"text": "CSV"}, kind="Working", source="Уточнение")
+        before = await memory.recall_many(scope, keys, kind="Working", revision=original.revision)
+        after = await memory.recall_many(scope, keys, kind="Working")
+    return {
+        label: [{"value": recall.record.value["text"], **recall.evidence()} for recall in recalls]
+        for label, recalls in (("before", before), ("after", after))
+    }
+
+
 def run_showcase() -> dict:
     """Capture the actual SDK and LangGraph outputs using independent processes."""
     with TemporaryDirectory(prefix="metagraph-showcase-") as directory:
@@ -90,6 +116,7 @@ def run_showcase() -> dict:
             control = _demo(second_url, "solve", CONTROL_USER)
             graph = _demo(second_url, "graph", trace=True)
             history = asyncio.run(capture(second_url))
+            context = asyncio.run(_capture_context(second_url))
 
     if not (
         before["evidence"]["state"] == "missing"
@@ -118,6 +145,7 @@ def run_showcase() -> dict:
         "control": control,
         "graph": graph,
         "history": history,
+        "context": context,
     }
 
 

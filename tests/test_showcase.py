@@ -104,6 +104,12 @@ def test_showcase_runs_with_separate_agents_and_storage_processes():
         row["status"] == 409 and row["path"].endswith("/decision")
         for row in report["graph"]["http"]
     )
+    before, after = (report["context"][group] for group in ("before", "after"))
+    assert [row["value"] for row in before] == ["Python", "JSON"]
+    assert [row["value"] for row in after] == ["Rust", "CSV"]
+    for group in (before, after):
+        assert len({row["snapshotRevision"] for row in group}) == 1
+        assert all(row["recordRevision"] <= row["snapshotRevision"] for row in group)
     report["sentinel"] = "</script>sample"
     html = render_showcase(report)
     encoded = re.search(r'<script type="application/json" id="payload">(.*?)</script>', html)[1]
