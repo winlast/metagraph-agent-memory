@@ -11,6 +11,7 @@ from metagraph_memory.models import (
     MemorySearchRequest,
     ProposalDecisionRequest,
     StructuredQueryResponse,
+    TypedLiteralDto,
 )
 
 
@@ -102,3 +103,11 @@ def test_timeout_and_text_executor():
             assert (await client.query_text("some MetaQuery", revision=8)).revision == 8
 
     asyncio.run(verify())
+
+
+def test_literal_null_is_preserved_in_nested_wire_model():
+    request = CreateElementRequest(
+        type="Task",
+        attributes={"nullable": TypedLiteralDto(data_type="string", value=None)},
+    )
+    assert request.wire()["attributes"]["nullable"] == {"dataType": "string", "value": None}

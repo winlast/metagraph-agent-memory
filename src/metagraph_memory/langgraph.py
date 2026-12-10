@@ -45,7 +45,9 @@ class MetagraphStore(BaseStore):
         )
 
     @staticmethod
-    def _namespace(scope: MemoryScopeDto) -> tuple[str, ...]:
+    def _namespace(scope: MemoryScopeDto) -> tuple[str, ...] | None:
+        if scope.user_id is None or (scope.task_id is not None and scope.session_id is None):
+            return None
         return tuple(
             v
             for v in (scope.agent_id, scope.user_id, scope.session_id, scope.task_id)
@@ -89,7 +91,8 @@ class MetagraphStore(BaseStore):
             records = await memory._active(scope, "Semantic", None, op.query, descendants=True)
             selected = []
             for record in records:
-                if self._namespace(record.item.scope)[: len(prefix)] != prefix:
+                namespace = self._namespace(record.item.scope)
+                if namespace is None or namespace[: len(prefix)] != prefix:
                     continue
                 value = record.value or {}
                 if all(
@@ -111,7 +114,9 @@ class MetagraphStore(BaseStore):
             namespaces = {self._namespace(record.item.scope) for record in records}
             matched = set()
             for namespace in namespaces:
-                if all(self._match(namespace, cond) for cond in op.match_conditions or ()):
+                if namespace is not None and all(
+                    self._match(namespace, cond) for cond in op.match_conditions or ()
+                ):
                     matched.add(namespace[: op.max_depth])
             return sorted(matched)[op.offset : op.offset + op.limit]
         raise TypeError(f"Unknown LangGraph store operation: {type(op).__name__}")
@@ -129,10 +134,12 @@ class MetagraphStore(BaseStore):
         return all(expected == "*" or expected == actual for expected, actual in zip(path, labels))
 
     def _item(self, record: MemoryRecord, *, search: bool = False) -> Item:
+        namespace = self._namespace(record.item.scope)
+        assert namespace is not None
         fields = {
             "key": record.key,
             "value": record.value or {},
-            "namespace": self._namespace(record.item.scope),
+            "namespace": namespace,
             "created_at": record.created_at,
             "updated_at": record.item.created_at_utc,
         }

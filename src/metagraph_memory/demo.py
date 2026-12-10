@@ -10,9 +10,11 @@ from typing import TypedDict
 
 from . import models as m
 from .client import AsyncMetagraphClient, Conflict
+from .ollama_demo import Language, generate_answer
 
 ROOT = ("tutor", "demo-user")
 KEY = "preferred-language"
+DEMO_TASK = "Подсчитай частоту слов в тексте"
 
 
 class TutorState(TypedDict, total=False):
@@ -20,9 +22,23 @@ class TutorState(TypedDict, total=False):
     task: str
     answer: str
     source_key: str | None
+    backend: str
+    language: str
 
 
-def run_tutor(base_url, action, actor):
+def run_tutor(
+    base_url: str,
+    action: str,
+    actor: str,
+    *,
+    language: Language = "Python",
+    task: str = DEMO_TASK,
+    model: str | None = None,
+    ollama_url: str = "http://127.0.0.1:11434",
+):
+    if action == "solve" and model is None and task != DEMO_TASK:
+        raise ValueError("A custom task requires --model")
+
     from langgraph.graph import END, START, StateGraph
     from langgraph.store.base import BaseStore
 
@@ -33,19 +49,35 @@ def run_tutor(base_url, action, actor):
 
     def tutor(state: TutorState, *, store: BaseStore):
         if state["action"] == "learn":
-            store.put(root, KEY, {"language": "Python", "fact": "Пользователь предпочитает Python"})
-            return {"answer": "Сохранено предпочтение Python", "source_key": KEY}
-        hits = store.search(root, query="language", limit=3)
-        selected = next((item for item in hits if item.key == KEY), None)
-        if selected is None:
+            store.put(
+                root, KEY, {"language": language, "fact": f"Пользователь предпочитает {language}"}
+            )
+            return {"answer": f"Сохранено предпочтение {language}", "source_key": KEY}
+        selected = store.get(root, KEY)
+        remembered = selected.value.get("language") if selected else None
+        if remembered not in {"Python", "JavaScript"}:
             return {"answer": "Уточните язык для решения задачи", "source_key": None}
-        result = {
-            "Python": "from collections import Counter\ncounts = Counter(text.casefold().split())",
+        examples = {
+            "Python": (
+                "import re\nfrom collections import Counter\n"
+                "counts = Counter(re.findall(r'[^\\W_]+', text.casefold()))"
+            ),
+            "JavaScript": (
+                "const counts = Object.create(null);\n"
+                "for (const word of text.toLowerCase().match(/[\\p{L}\\p{N}]+/gu) ?? []) {\n"
+                "  counts[word] = (counts[word] ?? 0) + 1;\n}"
+            ),
         }
-        language = selected.value["language"]
+        answer = (
+            generate_answer(ollama_url, model, state["task"], remembered)
+            if model
+            else examples[remembered]
+        )
         return {
-            "answer": result.get(language, f"Подготовлю пример на {language}"),
-            "source_key": selected.key,
+            "answer": answer,
+            "source_key": KEY,
+            "language": remembered,
+            "backend": model or "template",
         }
 
     builder = StateGraph(TutorState)
@@ -53,7 +85,7 @@ def run_tutor(base_url, action, actor):
     builder.add_edge(START, "tutor")
     builder.add_edge("tutor", END)
     graph = builder.compile(store=store)
-    state = graph.invoke({"action": action, "task": "Подсчитай частоту слов в тексте"})
+    state = graph.invoke({"action": action, **({"task": task} if action == "solve" else {})})
     print(json.dumps({"pid": os.getpid(), **state}, ensure_ascii=False))
 
 
@@ -160,11 +192,23 @@ def main():
     parser.add_argument("action", choices=["learn", "solve", "graph"])
     parser.add_argument("--url", default=os.environ.get("METAGRAPH_URL", "http://127.0.0.1:5080"))
     parser.add_argument("--user", default=ROOT[1])
+    parser.add_argument("--language", choices=["Python", "JavaScript"], default="Python")
+    parser.add_argument("--model", help="Optional installed Ollama model for the solve action")
+    parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
+    parser.add_argument("--task", default=DEMO_TASK)
     args = parser.parse_args()
     if args.action == "graph":
         asyncio.run(graph_demo(args.url))
     else:
-        run_tutor(args.url, args.action, args.user)
+        run_tutor(
+            args.url,
+            args.action,
+            args.user,
+            language=args.language,
+            task=args.task,
+            model=args.model,
+            ollama_url=args.ollama_url,
+        )
 
 
 if __name__ == "__main__":

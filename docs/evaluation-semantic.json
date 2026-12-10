@@ -1,0 +1,94 @@
+{
+  "model": "bge-m3",
+  "candidate_count": 8,
+  "cases": [
+    {
+      "query": "На чём участник обычно программирует учебные решения?",
+      "expected": "coding",
+      "lexical": "morning",
+      "embedding": "coding",
+      "cosine": 0.5466
+    },
+    {
+      "query": "Какой интерпретатор понадобится для сдачи практических заданий?",
+      "expected": "coding",
+      "lexical": "graphics",
+      "embedding": "coding",
+      "cosine": 0.5649
+    },
+    {
+      "query": "В какое время дня лучше собрать команду на короткую встречу?",
+      "expected": "morning",
+      "lexical": "morning",
+      "embedding": "morning",
+      "cosine": 0.5779
+    },
+    {
+      "query": "Когда участник свободнее для обсуждений, до обеда или позже?",
+      "expected": "morning",
+      "lexical": "graphics",
+      "embedding": "morning",
+      "cosine": 0.6599
+    },
+    {
+      "query": "Через какой мессенджер лучше сообщить о переносе?",
+      "expected": "notifications",
+      "lexical": "morning",
+      "embedding": "notifications",
+      "cosine": 0.6375
+    },
+    {
+      "query": "Что выбрать для схемы, которую придётся увеличить на проекторе?",
+      "expected": "graphics",
+      "lexical": "graphics",
+      "embedding": "graphics",
+      "cosine": 0.473
+    },
+    {
+      "query": "Какого типа нужен векторный рисунок для печати?",
+      "expected": "graphics",
+      "lexical": "graphics",
+      "embedding": "graphics",
+      "cosine": 0.4891
+    },
+    {
+      "query": "В каком формате преподаватель получит готовый документ?",
+      "expected": "documents",
+      "lexical": "schedule",
+      "embedding": "documents",
+      "cosine": 0.6051
+    },
+    {
+      "query": "Каким редактором пользуется студент для текстовых работ?",
+      "expected": "documents",
+      "lexical": "graphics",
+      "embedding": "coding",
+      "cosine": 0.5621
+    },
+    {
+      "query": "Сработает ли показ при обрыве связи с сетью?",
+      "expected": "network",
+      "lexical": null,
+      "embedding": "network",
+      "cosine": 0.6701
+    },
+    {
+      "query": "На каком языке студенту удобнее изучать документацию?",
+      "expected": "language",
+      "lexical": "morning",
+      "embedding": "language",
+      "cosine": 0.583
+    },
+    {
+      "query": "В какой день недели лучше попросить преподавателя о разборе?",
+      "expected": "schedule",
+      "lexical": "schedule",
+      "embedding": "morning",
+      "cosine": 0.6231
+    }
+  ],
+  "top1": {
+    "lexical": 4,
+    "embedding": 10
+  }
+}

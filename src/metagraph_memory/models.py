@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
 UInt64 = Annotated[int, Field(ge=0, le=2**64 - 1)]
 
@@ -53,6 +53,13 @@ class TypedLiteralDto(WireModel):
         "gepRef",
     ] = Field(alias="dataType")
     value: Any
+
+    @model_serializer(mode="wrap")
+    def preserve_required_value(self, handler):
+        payload = handler(self)
+        if "value" not in payload and self.value is None:
+            payload["value"] = None
+        return payload
 
 
 class MetagraphElementDto(WireModel):

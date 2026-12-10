@@ -42,7 +42,7 @@ def main():
         "from __future__ import annotations",
         "from datetime import datetime",
         "from typing import Annotated, Any, Literal",
-        "from pydantic import BaseModel, ConfigDict, Field",
+        "from pydantic import BaseModel, ConfigDict, Field, model_serializer",
         "UInt64 = Annotated[int, Field(ge=0, le=2**64 - 1)]",
         "class WireModel(BaseModel):",
         "    model_config = ConfigDict(populate_by_name=True)",
@@ -79,6 +79,18 @@ def main():
                     options.append(f"{field_option}={prop[constraint]!r}")
             suffix = f" = Field({', '.join(options)})" if options else ""
             lines.append(f"    {name}: {annotation}{suffix}")
+        if model == "TypedLiteralDto":
+            lines.extend(
+                [
+                    "",
+                    '    @model_serializer(mode="wrap")',
+                    "    def preserve_required_value(self, handler):",
+                    "        payload = handler(self)",
+                    '        if "value" not in payload and self.value is None:',
+                    '            payload["value"] = None',
+                    "        return payload",
+                ]
+            )
         lines.append("")
     for model in schemas:
         lines.append(f"{model}.model_rebuild()")

@@ -86,6 +86,13 @@ def test_langgraph_batch_namespaces_filter_and_deletion(api):
         assert result == [None, None]
         assert [hit.namespace for hit in await store.asearch(())] == [other]
         assert await store.asearch(root, limit=1, offset=1) == []
+        await store.aput(session, "k", {"text": "Restored"})
+        restored = await store.aget(session, "k")
+        assert restored.created_at == restored.updated_at
+        async with AsyncMetagraphClient(api) as client:
+            scope = m.MemoryScopeDto(agent_id="a", user_id="u", task_id="task-without-session")
+            await Memory(client).put(scope, "raw", {"text": "raw scope"})
+        assert await store.alist_namespaces(prefix=root, max_depth=3) == [session, other]
 
     asyncio.run(verify())
 

@@ -65,6 +65,19 @@ graph = builder.compile(store=store)
 
 SDK описывает все 16 HTTP-операций из выданного OpenAPI. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
 
+## Дополнительные сценарии
+
+```bash
+python scripts/replay.py --output replay.html
+metagraph-demo learn --user local-model --language Python
+metagraph-demo solve --user local-model --model qwen3:8b
+python scripts/evaluate_semantic.py --model bge-m3
+```
+
+Первая команда снимает три ревизии через HTTP и собирает файл для браузера. Готовый пример лежит в [docs/replay.html](docs/replay.html). Проверьте в нём запись, исправление и удаление. Поле «Источник» относится к выбранной ревизии.
+
+Для примера с генерацией и поиска по смыслу нужен локальный Ollama с уже установленными моделями. По умолчанию используется порт 11434. Параметр `--ollama-url` позволяет изменить адрес. Генератор передаёт модели задачу и язык, который LangGraph прочитал из памяти. Выданный код остаётся черновиком. Обычный `metagraph-demo solve` запускается без Ollama.
+
 ## Проверки
 
 ```bash
@@ -79,3 +92,4 @@ python scripts/evaluate.py --output /tmp/metagraph-evaluation.json
 - [Устройство SDK, интеграция и границы контракта](docs/architecture.md)
 - [Методика и результаты поиска](docs/evaluation.md)
 - [Сценарий защиты и демонстрации](docs/defense.md)
+- [Выбор подхода и доработки по результатам проверок](docs/decisions.md)

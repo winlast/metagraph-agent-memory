@@ -44,6 +44,11 @@ class MemoryRecord:
         return self.value is None
 
 
+def _validate_scope(scope: m.MemoryScopeDto) -> None:
+    if not scope.agent_id or any(getattr(scope, field) == "" for field in AXES):
+        raise ValueError("namespace coordinates must be nonempty")
+
+
 def _key_tag(key: str) -> str:
     if not key or len(key) > 1024:
         raise ValueError("key must have 1 to 1024 characters")
@@ -109,6 +114,7 @@ class Memory:
         source: str | None,
         author: str | None,
     ) -> m.MemoryItemDto:
+        _validate_scope(scope)
         if any(tag.startswith("mg-sdk:") for tag in tags):
             raise ValueError("mg-sdk: is reserved for internal tags")
         key_tag = _key_tag(key)
@@ -136,8 +142,7 @@ class Memory:
         key: str | None = None,
         descendants: bool = False,
     ) -> list[tuple[m.MemoryItemDto, _Entry]]:
-        if not scope.agent_id or any(getattr(scope, field) == "" for field in AXES):
-            raise ValueError("namespace coordinates must be nonempty")
+        _validate_scope(scope)
         tags = [MARKER, _key_tag(key)] if key is not None else [MARKER]
         items = await self.client.search_memory(
             m.MemorySearchRequest(
@@ -184,8 +189,14 @@ class Memory:
         rows = await self._scan(scope, kind, revision, key=key)
         if not rows:
             return []
-        created = rows[0][0].created_at_utc
-        return [MemoryRecord(key, entry.value, item, created) for item, entry in rows]
+        records = []
+        created = None
+        for item, entry in rows:
+            created = created or item.created_at_utc
+            records.append(MemoryRecord(key, entry.value, item, created))
+            if entry.value is None:
+                created = None
+        return records
 
     async def get(
         self,
@@ -227,7 +238,10 @@ class Memory:
         latest = {}
         for item, entry in rows:
             identity = (tuple(getattr(item.scope, field) for field in AXES), entry.key)
-            first_seen.setdefault(identity, item.created_at_utc)
+            if entry.value is None:
+                first_seen.pop(identity, None)
+            else:
+                first_seen.setdefault(identity, item.created_at_utc)
             latest[identity] = (item, entry)
         result = []
         for identity, (item, entry) in latest.items():

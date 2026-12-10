@@ -63,9 +63,9 @@ class Storage:
     def transaction(self, *, write=False):
         db = sqlite3.connect(self.path, isolation_level=None, timeout=5)
         db.row_factory = sqlite3.Row
-        if write:
-            db.execute("BEGIN IMMEDIATE")
         try:
+            if write:
+                db.execute("BEGIN IMMEDIATE")
             yield db
             db.commit()
         except BaseException:
@@ -78,6 +78,8 @@ class Storage:
     def snapshot(db, revision=None):
         if revision is None:
             row = db.execute("SELECT * FROM revisions ORDER BY revision DESC LIMIT 1").fetchone()
+        elif revision > 2**63 - 1:
+            row = None
         else:
             row = db.execute("SELECT * FROM revisions WHERE revision=?", (revision,)).fetchone()
         if row is None:
@@ -371,7 +373,7 @@ class Storage:
             for row in db.execute(
                 "SELECT e.*, r.author FROM events e JOIN revisions r USING (revision) "
                 "WHERE e.revision BETWEEN ? AND ? ORDER BY e.id",
-                (lower, upper),
+                (min(lower, 2**63 - 1), min(upper, 2**63 - 1)),
             ):
                 details = json.loads(row["payload"])
                 if "historyType" not in details or element_id not in (
@@ -535,7 +537,9 @@ class Storage:
                     "timestampUtc": row["ts"],
                     "payload": json.loads(row["payload"]),
                 }
-                for row in db.execute("SELECT * FROM events WHERE revision>? ORDER BY id", (since,))
+                for row in db.execute(
+                    "SELECT * FROM events WHERE revision>? ORDER BY id", (min(since, 2**63 - 1),)
+                )
                 if not kinds or row["kind"] in kinds
             ]
 
