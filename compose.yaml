@@ -1,0 +1,14 @@
+services:
+  sandbox:
+    build: .
+    ports:
+      - "127.0.0.1:${METAGRAPH_PORT:-5080}:5080"
+    volumes:
+      - memory:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5080/health', timeout=2).close()"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  memory:

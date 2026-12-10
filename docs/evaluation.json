@@ -1,0 +1,180 @@
+{
+  "cases": [
+    {
+      "case": "clean0",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "clean1",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "clean2",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "clean3",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "foreign0",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "JavaScript",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "foreign1",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "JavaScript",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "foreign2",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "JavaScript",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "foreign3",
+      "expected": "Python",
+      "cold": null,
+      "global_text": "JavaScript",
+      "scoped_text": "Python",
+      "versioned": "Python"
+    },
+    {
+      "case": "updated0",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "updated1",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "updated2",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "updated3",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "deleted0",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "deleted1",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "deleted2",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "deleted3",
+      "expected": null,
+      "cold": null,
+      "global_text": "Python",
+      "scoped_text": "Python",
+      "versioned": null
+    },
+    {
+      "case": "absent0",
+      "expected": null,
+      "cold": null,
+      "global_text": null,
+      "scoped_text": null,
+      "versioned": null
+    },
+    {
+      "case": "absent1",
+      "expected": null,
+      "cold": null,
+      "global_text": null,
+      "scoped_text": null,
+      "versioned": null
+    },
+    {
+      "case": "absent2",
+      "expected": null,
+      "cold": null,
+      "global_text": null,
+      "scoped_text": null,
+      "versioned": null
+    },
+    {
+      "case": "absent3",
+      "expected": null,
+      "cold": null,
+      "global_text": null,
+      "scoped_text": null,
+      "versioned": null
+    }
+  ],
+  "correct": {
+    "cold": 12,
+    "global_text": 8,
+    "scoped_text": 12,
+    "versioned": 20
+  },
+  "wrong_nonempty": {
+    "cold": 0,
+    "global_text": 12,
+    "scoped_text": 8,
+    "versioned": 0
+  },
+  "versioned_latency_ms": {
+    "median": 2.08,
+    "max": 2.338
+  }
+}
