@@ -6,7 +6,10 @@ import argparse
 import asyncio
 import json
 import os
-from typing import TypedDict
+from typing import TypedDict, cast
+
+import httpx
+from pydantic import JsonValue
 
 from . import models as m
 from .client import AsyncMetagraphClient, Conflict
@@ -24,6 +27,7 @@ class TutorState(TypedDict, total=False):
     source_key: str | None
     backend: str
     language: str
+    evidence: dict[str, JsonValue]
 
 
 def run_tutor(
@@ -53,10 +57,16 @@ def run_tutor(
                 root, KEY, {"language": language, "fact": f"Пользователь предпочитает {language}"}
             )
             return {"answer": f"Сохранено предпочтение {language}", "source_key": KEY}
-        selected = store.get(root, KEY)
-        remembered = selected.value.get("language") if selected else None
-        if remembered not in {"Python", "JavaScript"}:
-            return {"answer": "Уточните язык для решения задачи", "source_key": None}
+        recall = cast(MetagraphStore, store).get_with_evidence(root, KEY)
+        selected = recall.record
+        remembered = selected.value.get("language") if selected and selected.value else None
+        evidence = recall.evidence()
+        if remembered not in ("Python", "JavaScript"):
+            return {
+                "answer": "Уточните язык для решения задачи",
+                "source_key": None,
+                "evidence": evidence,
+            }
         examples = {
             "Python": (
                 "import re\nfrom collections import Counter\n"
@@ -78,6 +88,7 @@ def run_tutor(
             "source_key": KEY,
             "language": remembered,
             "backend": model or "template",
+            "evidence": evidence,
         }
 
     builder = StateGraph(TutorState)
@@ -89,7 +100,7 @@ def run_tutor(
     print(json.dumps({"pid": os.getpid(), **state}, ensure_ascii=False))
 
 
-async def graph_demo(base_url):
+async def graph_demo(base_url, *, trace_http=False):
     def literal(value):
         return m.TypedLiteralDto(data_type="string", value=value)
 
@@ -103,7 +114,20 @@ async def graph_demo(base_url):
             payload=m.UpdateElementRequest(set_attributes={"status": literal(value)}).wire(),
         )
 
+    calls = []
+
+    async def observe(response: httpx.Response):
+        calls.append(
+            {
+                "method": response.request.method,
+                "path": response.request.url.raw_path.decode(),
+                "status": response.status_code,
+            }
+        )
+
     async with AsyncMetagraphClient(base_url, trust_env=False) as client:
+        if trace_http:
+            client._http.event_hooks["response"].append(observe)
         task = await client.create_element(
             m.CreateElementRequest(
                 type="Task",
@@ -186,10 +210,21 @@ async def graph_demo(base_url):
             "historical": old,
             "stale_http_status": conflict,
             "committed_events": len(events),
+            "subgraph": [
+                {"id": element.id, "type": element.type, "children": element.children}
+                for element in root_graph.elements
+            ],
+            "proposal": {
+                "initial": proposal.status,
+                "final": approved.status,
+                "reviewer": "reviewer",
+            },
             "text_query": text_query.rows,
         }
         if (before, after, old, conflict) != ("В работе", "Готова", "В работе", 409):
             raise RuntimeError(f"Unexpected demo result: {report}")
+        if trace_http:
+            report["http"] = calls
         print(json.dumps(report, ensure_ascii=False, indent=2))
 
 
@@ -202,9 +237,12 @@ def main():
     parser.add_argument("--model", help="Optional installed Ollama model for the solve action")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
     parser.add_argument("--task", default=DEMO_TASK)
+    parser.add_argument(
+        "--trace-http", action="store_true", help="Record routes and status codes in the graph demo"
+    )
     args = parser.parse_args()
     if args.action == "graph":
-        asyncio.run(graph_demo(args.url))
+        asyncio.run(graph_demo(args.url, trace_http=args.trace_http))
     else:
         run_tutor(
             args.url,

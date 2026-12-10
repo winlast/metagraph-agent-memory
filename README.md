@@ -76,6 +76,34 @@ print(result.rows)
 
 SDK описывает все 16 HTTP-операций из выданного OpenAPI. Модели Pydantic используют snake_case в Python и поля контракта в JSON. Память поддерживает `put`, `get`, `search`, `update`, `delete`, `history`, три вида записей, источник, автора и чтение по ревизии.
 
+## Автономный отчёт по всему сценарию
+
+```bash
+python -m pip install '.[langgraph]'
+metagraph-showcase --output showcase.html --json showcase.json
+```
+
+Команда создаёт временную SQLite-базу, поднимает локальный HTTP-сервер,
+вызывает LangGraph в отдельных процессах Python и перезапускает сам сервер.
+Файл `showcase.html` содержит наблюдаемые ответы, источники фактов, ревизии
+и журнал HTTP из этого прогона. Его можно открыть без интернета и запущенного
+бэкенда. Для показа используются синтетические пользователи. Тела и адреса
+HTTP-запросов в журнал не записываются.
+
+Для одного чтения с трассировкой:
+
+```python
+recall = await memory.recall(scope, "language")
+print(recall.evidence())
+if recall.state == "found":
+    print(recall.record.value)
+```
+
+SDK закрепляет ревизию, к которой относится результат. В метаданных доступны
+ключ, запись, источник и одно из состояний `found`, `missing`, `deleted`.
+В LangGraph вызов доступен через `MetagraphStore.get_with_evidence` и его
+асинхронный аналог.
+
 ## Дополнительные сценарии
 
 ```bash

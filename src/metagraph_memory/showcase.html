@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Проверка памяти агента · Metagraph</title>
+  <style>
+    :root {
+      color-scheme: light; --ink: #13223b; --muted: #506078; --paper: #f5f7fb;
+      --line: #cdd7e8; --blue: #2049d9; --navy:#101a32; --soft: #e8eeff;
+      --green: #086347; --red: #99372c; --yellow: #dfff56;
+      font: 18px/1.35 system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    button, code, pre { font-size: inherit; }
+    button { font-family: inherit; cursor: pointer; }
+    button:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    .wrap { max-width: 1200px; margin: auto; padding: 0 24px; }
+    header { background: var(--navy); color: white; }
+    header .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 53px; }
+    header strong { font-size: 19px; }
+    header span { font-size: 16px; color: #bfd0f4; }
+    nav { display:flex; flex-wrap:wrap; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    nav button, .versions button {
+      background: white; color: var(--ink); border: 1px solid var(--line);
+      padding: 7px 12px; border-radius: 6px; min-height: 39px;
+    }
+    nav button[aria-pressed=true], .versions button[aria-pressed=true] {
+      color: white; background: var(--blue); border-color: var(--blue);
+    }
+    main { padding: 15px 0 22px; }
+    [hidden] { display: none !important; }
+    h1 { font-size: 36px; margin: 0 0 12px; letter-spacing: -.025em; line-height: 1.1; }
+    h2 { font-size: 21px; margin: 0 0 8px; }
+    dl, dd, p { margin: 0; }
+    p + p { margin-top: 6px; }
+    .meta { color: var(--muted); font-size: 16px; }
+    .source { color: var(--muted); font-size: 16px; margin-top: 12px; }
+    .cards { display:grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 13px; margin-top: 15px; }
+    .card, .detail, .tree, .status, table {
+      background: white; border: 1px solid var(--line); border-radius: 8px;
+    }
+    .card { padding: 13px 15px 14px; min-height: 150px; }
+    .card.focus { border: 2px solid var(--blue); padding: 12px 14px 13px; }
+    .card h2 { color: var(--muted); font-size: 18px; }
+    .card .signal { display:block; font-size: 29px; font-weight: 750; margin: 8px 0; line-height: 1.15; }
+    .card .signal.ok { color: var(--green); }
+    .card .signal.waiting { color: var(--muted); }
+    .runline { display:flex; flex-wrap:wrap; gap: 12px 32px; border-left: 4px solid var(--blue); padding: 8px 13px; background: var(--soft); }
+    .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+    .columns.history { grid-template-columns: minmax(265px,.75fr) 1.4fr; }
+    .detail { padding: 15px 18px; }
+    .detail h2 { margin-bottom: 11px; }
+    .pairs { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 19px; }
+    dt { color: var(--muted); font-size: 16px; }
+    dd { font-weight: 650; overflow-wrap: anywhere; }
+    code { overflow-wrap: anywhere; }
+    pre { margin: 10px 0 0; padding: 12px 14px; color: white; background: var(--navy); border-radius: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .versions { display:grid; gap: 8px; }
+    .versions button { display:flex; justify-content:space-between; gap:12px; width:100%; text-align:left; }
+    .history h2 { margin-bottom: 10px; }
+    #snapshot-answer { color: var(--blue); font-size: 29px; font-weight: 760; margin: 0 0 10px; }
+    .tree { padding: 14px 17px; }
+    .child { margin: 10px 0 0 21px; border-left: 3px solid var(--blue); padding: 1px 0 1px 12px; }
+    .status { padding: 11px 15px; }
+    .status .stage { display:grid; grid-template-columns: 1.4fr 1fr; gap: 10px; align-items: center; padding: 5px 0; }
+    .stage + .stage { border-top: 1px solid var(--line); }
+    .status .stage strong { text-align: right; }
+    .conflict { color: var(--red); }
+    .graph-proof { margin-top: 11px; display:flex; gap: 12px 29px; flex-wrap:wrap; }
+    table { border-collapse: separate; border-spacing: 0; width: 100%; }
+    th, td { padding: 6px 12px; text-align:left; }
+    th { color: var(--muted); background: var(--soft); }
+    td { border-top: 1px solid var(--line); }
+    td.method, td.code, td.path { font-family: ui-monospace, Consolas, monospace; }
+    td.path { overflow-wrap: anywhere; }
+    tr.conflict { background: #fae9e5; }
+    .tools { margin: 0 0 9px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .tools button { color: var(--blue); background: white; padding: 5px 10px; border: 1px solid var(--line); border-radius: 5px; }
+    .tools h1 { margin-bottom: 0; }
+    @media (max-width: 720px) {
+      .wrap { padding: 0 15px; }
+      header .wrap { flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px; gap: 1px 12px; }
+      nav { gap: 6px; }
+      nav button { padding: 5px 8px; font-size: 16px; }
+      h1 { font-size: 28px; }
+      .cards, .columns, .columns.history { grid-template-columns: 1fr; }
+      .card { min-height: 0; }
+      th, td { padding: 6px; font-size: 14px; }
+      .tools { flex-wrap:wrap; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><strong>Metagraph · SuperPuper</strong><span id="run-version"></span></div></header>
+  <div class="wrap">
+    <nav aria-label="Разделы отчёта" id="nav"></nav>
+    <main>
+      <section id="restart">
+        <h1>Память после перезапуска</h1>
+        <div class="runline"><span>Процесс SQLite-стенда <code id="server-pids"></code></span><span>Агент в отдельных процессах Python</span></div>
+        <div class="cards" id="restart-stages"></div>
+        <p class="source" id="restart-source"></p>
+      </section>
+      <section id="evidence" hidden>
+        <h1>Источник ответа LangGraph</h1>
+        <div class="columns">
+          <div class="detail">
+            <h2 id="task"></h2>
+            <p class="meta">Результат узла после запуска нового процесса</p>
+            <pre id="answer-code"></pre>
+          </div>
+          <div class="detail">
+            <h2>Запись, прочитанная агентом</h2>
+            <dl class="pairs" id="evidence-fields"></dl>
+          </div>
+        </div>
+        <p class="source">SDK закрепляет ревизию перед чтением. Ответ и источник используют одну версию записи.</p>
+      </section>
+      <section id="versions" hidden>
+        <h1>История исправления и удаления</h1>
+        <div class="columns history">
+          <div>
+            <h2>Выберите ревизию</h2>
+            <div class="versions" id="version-controls"></div>
+          </div>
+          <div class="detail" aria-live="polite">
+            <h2 id="current-revision"></h2>
+            <p id="snapshot-answer"></p>
+            <dl class="pairs" id="revision-fields"></dl>
+          </div>
+        </div>
+        <p class="source" id="other-history"></p>
+      </section>
+      <section id="graph" hidden>
+        <h1>Согласование изменения в метаграфе</h1>
+        <div class="columns">
+          <div class="tree">
+            <h2>Подграф проекта</h2>
+            <p><strong id="project-label"></strong> <code id="project-id"></code></p>
+            <div class="child"><strong id="task-label"></strong> <code id="task-id"></code></div>
+            <p class="source" id="graph-slice"></p>
+          </div>
+          <div class="status" id="graph-stages"></div>
+        </div>
+        <div class="graph-proof" id="graph-proof"></div>
+        <p class="source">Решение проверяющего создано сценарием. Конфликт и снимки получены через HTTP.</p>
+      </section>
+      <section id="http" hidden>
+        <div class="tools"><h1>HTTP-журнал сценария графа</h1><button id="http-filter" type="button" aria-pressed="false">Все запросы</button></div>
+        <table aria-label="Запросы к стенду"><thead><tr><th>Метод</th><th>Путь</th><th>HTTP</th></tr></thead><tbody id="http-rows"></tbody></table>
+        <p class="source" id="http-summary"></p>
+      </section>
+    </main>
+  </div>
+  <script type="application/json" id="payload">__METAGRAPH_SHOWCASE__</script>
+  <script>
+    "use strict";
+    const byId = (id) => document.getElementById(id);
+    const data = JSON.parse(byId("payload").textContent);
+    function write(id, value) { byId(id).textContent = String(value); }
+    function add(parent, tag, value, className) {
+      const component = document.createElement(tag);
+      if (className) component.className = className;
+      if (value !== undefined) component.textContent = String(value);
+      parent.append(component);
+      return component;
+    }
+    function pair(parent, name, value) {
+      const box = add(parent, "div");
+      add(box, "dt", name);
+      add(box, "dd", value ?? "не указано");
+    }
+    const views = [["restart","Перезапуск"],["evidence","Источник ответа"],
+                   ["versions","Ревизии"],["graph","Согласование"],["http","HTTP-журнал"]];
+    const select = (name) => {
+      for (const [id] of views) byId(id).hidden = (id !== name);
+      for (const button of byId("nav").children) button.setAttribute("aria-pressed",button.dataset.view === name);
+    };
+    for (const [id,label] of views) {
+      const button = add(byId("nav"),"button",label);
+      button.type = "button";
+      button.dataset.view = id;
+      button.addEventListener("click",()=>select(id));
+    }
+    write("run-version",`SDK ${data.version} · ${data.engine} · HTTP-прогон`);
+    write("server-pids",`PID ${data.restart.previousPid} → ${data.restart.currentPid}`);
+    const labels = [
+      ["До записи", data.before, "Уточнение", "waiting"],
+      ["После перезапуска", data.after, data.after.language, "ok"],
+      ["Другой пользователь", data.control, "Уточнение", "waiting"],
+    ];
+    labels.forEach(([label, row, headline, status], index) => {
+      const card = add(byId("restart-stages"),"article",undefined,index===1?"card focus":"card");
+      add(card,"h2",label);
+      add(card,"strong",headline,"signal "+status);
+      add(card,"p",`${row.evidence.scope.userId} · PID ${row.pid}`,"meta");
+      add(card,"code","source_key = "+(row.source_key ?? "null"));
+    });
+    write("restart-source",`Запись между первым и вторым запуском: ${data.learn.answer}.`);
+    const e = data.after.evidence;
+    write("task",data.after.task);
+    write("answer-code",data.after.answer);
+    for (const [name,val] of [
+      ["Ключ факта",e.key],["ID записи",e.recordId],["Снимок чтения",e.snapshotRevision],
+      ["Ревизия записи",e.recordRevision],["Источник",e.source],["Пользователь",e.scope.userId],
+    ]) pair(byId("evidence-fields"),name,val);
+    function pickSnapshot(index) {
+      const item = data.history.snapshots[index];
+      write("current-revision","Снимок " + item.revision);
+      write("snapshot-answer",item.language ?? "Факт отсутствует");
+      const fields = byId("revision-fields");
+      fields.replaceChildren();
+      for (const [name,val] of [["Ключ",data.history.key],["ID записи",item.entry],
+        ["Источник",item.source],["Автор",item.author]]) pair(fields,name,val);
+      [...byId("version-controls").children].forEach((btn,idx)=>btn.setAttribute("aria-pressed",idx===index));
+    }
+    data.history.snapshots.forEach((item,index) => {
+      const btn=add(byId("version-controls"),"button");
+      btn.type = "button";
+      add(btn,"strong","r"+item.revision);
+      add(btn,"span",item.language ?? "Удаление");
+      btn.addEventListener("click",()=>pickSnapshot(index));
+    });
+    pickSnapshot(0);
+    write("other-history",`В соседнем пространстве после удаления сохранился факт: ${data.history.other.value}.`);
+    const g = data.graph;
+    write("project-label","Project");
+    write("project-id",g.project);
+    write("task-label","Task");
+    write("task-id",g.task);
+    write("graph-slice",`${g.subgraph_elements} элемента в подграфе · ${g.slice_matches} совпадение в срезе`);
+    const gStages = [
+      [`До изменения · r${g.before_revision}`,g.before],
+      ["Предложение агента",g.proposal.initial],
+      [`После решения · r${g.after_revision}`,g.after],
+      ["Согласование по старой ревизии","HTTP "+g.stale_http_status],
+    ];
+    gStages.forEach(([name,result],i)=>{
+      const row=add(byId("graph-stages"),"div",undefined,"stage"+(i===3?" conflict":""));
+      add(row,"span",name);
+      add(row,"strong",result);
+    });
+    add(byId("graph-proof"),"span",`Старый снимок: ${g.historical}`);
+    add(byId("graph-proof"),"span",`Текстовый запрос: ${g.text_query[0].status}`);
+    add(byId("graph-proof"),"span",`Событий фиксации: ${g.committed_events}`);
+
+    let allRequests = false;
+    function populateHttp() {
+      const body = byId("http-rows");
+      body.replaceChildren();
+      const transactions = allRequests ? g.http : g.http.filter(row =>
+        row.path.includes("/decision") || row.path.includes("/structured") ||
+        row.path.includes("?revision=") || row.path.includes("/subgraph") ||
+        row.path.includes("/multidimensional/slice"));
+      for (const tx of transactions) {
+        const row = add(body,"tr",undefined,tx.status === 409 ? "conflict" : "");
+        add(row,"td",tx.method,"method");
+        add(row,"td",tx.path,"path");
+        add(row,"td",tx.status,"code");
+      }
+      write("http-summary",`Показано ${transactions.length} из ${g.http.length} HTTP-ответов. Адрес и тела запросов опущены.`);
+      write("http-filter",allRequests ? "Основные запросы" : "Все запросы");
+      byId("http-filter").setAttribute("aria-pressed",allRequests);
+    }
+    byId("http-filter").addEventListener("click",()=>{allRequests=!allRequests;populateHttp();});
+    populateHttp();
+    select("restart");
+  </script>
+</body>
+</html>

@@ -44,6 +44,46 @@ class MemoryRecord:
         return self.value is None
 
 
+@dataclass(frozen=True)
+class MemoryRecall:
+    """Result and provenance of a key lookup pinned to one storage revision."""
+
+    scope: m.MemoryScopeDto
+    key: str
+    kind: MemoryKind
+    snapshot_revision: int
+    record: MemoryRecord | None
+
+    @property
+    def state(self) -> Literal["found", "deleted", "missing"]:
+        if self.record is None:
+            return "missing"
+        return "deleted" if self.record.deleted else "found"
+
+    def evidence(self) -> dict[str, JsonValue]:
+        """Trace the lookup without serializing the recalled document itself."""
+        result: dict[str, JsonValue] = {
+            "scope": self.scope.wire(),
+            "key": self.key,
+            "kind": self.kind,
+            "snapshotRevision": self.snapshot_revision,
+            "state": self.state,
+        }
+        if self.record is not None:
+            item = self.record.item
+            result.update(
+                {
+                    "recordId": item.id,
+                    "keyId": item.key_id,
+                    "recordRevision": item.revision,
+                    "source": item.source,
+                    "author": item.author,
+                    "createdAtUtc": item.created_at_utc.isoformat(),
+                }
+            )
+        return result
+
+
 def _validate_scope(scope: m.MemoryScopeDto) -> None:
     if not scope.agent_id or any(getattr(scope, field) == "" for field in AXES):
         raise ValueError("namespace coordinates must be nonempty")
@@ -208,6 +248,21 @@ class Memory:
     ) -> MemoryRecord | None:
         history = await self.history(scope, key, kind=kind, revision=revision)
         return history[-1] if history and not history[-1].deleted else None
+
+    async def recall(
+        self,
+        scope: m.MemoryScopeDto,
+        key: str,
+        *,
+        kind: MemoryKind = "Semantic",
+        revision: int | None = None,
+    ) -> MemoryRecall:
+        """Read a fact and its proof together at a specific or current revision."""
+        _validate_scope(scope)
+        _key_tag(key)
+        snapshot = (await self.client.head()).revision if revision is None else revision
+        history = await self.history(scope, key, kind=kind, revision=snapshot)
+        return MemoryRecall(scope, key, kind, snapshot, history[-1] if history else None)
 
     async def search(
         self,

@@ -16,6 +16,10 @@ from .sandbox_storage import ApiError, Storage
 LOG = logging.getLogger("metagraph.sandbox")
 
 
+class SandboxHttpServer(ThreadingHTTPServer):
+    request_queue_size = 64
+
+
 def serve(database, host="127.0.0.1", port=5080):
     storage = Storage(database)
 
@@ -160,7 +164,7 @@ def serve(database, host="127.0.0.1", port=5080):
                     )
             raise ApiError(404, "Unknown route")
 
-    return ThreadingHTTPServer((host, port), Handler)
+    return SandboxHttpServer((host, port), Handler)
 
 
 def main():

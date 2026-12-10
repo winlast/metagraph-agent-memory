@@ -16,7 +16,7 @@ from langgraph.store.base import (
 )
 
 from .client import AsyncMetagraphClient
-from .memory import Memory, MemoryRecord
+from .memory import Memory, MemoryRecall, MemoryRecord
 from .models import MemoryScopeDto
 
 
@@ -65,6 +65,18 @@ class MetagraphStore(BaseStore):
         async with self._factory() as client:
             memory = Memory(client)
             return [await self._execute(memory, op) for op in ops]
+
+    def get_with_evidence(self, namespace: tuple[str, ...], key: str) -> MemoryRecall:
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return asyncio.run(self.aget_with_evidence(namespace, key))
+        raise RuntimeError("Use aget_with_evidence inside an event loop")
+
+    async def aget_with_evidence(self, namespace: tuple[str, ...], key: str) -> MemoryRecall:
+        scope = self._scope(namespace)
+        async with self._factory() as client:
+            return await Memory(client).recall(scope, key)
 
     async def _execute(self, memory: Memory, op):
         if isinstance(op, GetOp):

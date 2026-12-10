@@ -42,6 +42,8 @@ class Storage:
                     revision INTEGER PRIMARY KEY, ts TEXT NOT NULL, state TEXT NOT NULL,
                     author TEXT, comment TEXT
                 );
+                CREATE INDEX IF NOT EXISTS graph_revisions ON revisions (revision)
+                    WHERE state <> '';
                 CREATE TABLE IF NOT EXISTS memory (
                     revision INTEGER PRIMARY KEY, agent TEXT NOT NULL, user TEXT,
                     session TEXT, task TEXT, kind TEXT NOT NULL, item TEXT NOT NULL
@@ -86,6 +88,20 @@ class Storage:
             raise ApiError(404, "Revision not found")
         return row
 
+    @staticmethod
+    def graph_state(db, snapshot):
+        serialized = snapshot["state"]
+        if not serialized:
+            row = db.execute(
+                "SELECT state FROM revisions WHERE revision <= ? AND state <> '' "
+                "ORDER BY revision DESC LIMIT 1",
+                (snapshot["revision"],),
+            ).fetchone()
+            if row is None:
+                raise RuntimeError("Graph snapshot is missing")
+            serialized = row["state"]
+        return json.loads(serialized)
+
     def head(self):
         with self.transaction() as db:
             row = self.snapshot(db)
@@ -101,7 +117,7 @@ class Storage:
         timestamp = now()
         db.execute(
             "INSERT INTO revisions VALUES (?, ?, ?, ?, ?)",
-            (revision, timestamp, json_text(state), author, comment),
+            (revision, timestamp, json_text(state) if state is not None else "", author, comment),
         )
         return timestamp
 
@@ -122,7 +138,7 @@ class Storage:
     def mutate(self, kind, request, target=None):
         with self.transaction(write=True) as db:
             head = self.snapshot(db)
-            state = json.loads(head["state"])
+            state = self.graph_state(db, head)
             revision = head["revision"] + 1
             output, event = self.apply(state, revision, kind, request, target)
             ts = self.save_revision(
@@ -225,7 +241,7 @@ class Storage:
     def graph_at(self, revision):
         with self.transaction() as db:
             row = self.snapshot(db, revision)
-            return row["revision"], json.loads(row["state"])
+            return row["revision"], self.graph_state(db, row)
 
     @staticmethod
     def touching(state, target):
@@ -368,7 +384,7 @@ class Storage:
 
     def history(self, element_id, lower, upper):
         with self.transaction() as db:
-            self.atom(json.loads(self.snapshot(db)["state"]), element_id)
+            self.atom(self.graph_state(db, self.snapshot(db)), element_id)
             out = []
             for row in db.execute(
                 "SELECT e.*, r.author FROM events e JOIN revisions r USING (revision) "
@@ -399,7 +415,7 @@ class Storage:
             scope = request.scope
             if not scope.agent_id:
                 raise ApiError(422, "agentId must be nonempty")
-            ts = self.save_revision(db, rev, json.loads(head["state"]), request.author)
+            ts = self.save_revision(db, rev, None, request.author)
             item = m.MemoryItemDto(
                 id=f"Memory#{rev}",
                 key_id=fixed_id("Key", scope.wire()),
@@ -495,7 +511,7 @@ class Storage:
                 conflict = True
             else:
                 revision = head["revision"] + 1
-                state = json.loads(head["state"])
+                state = self.graph_state(db, head)
                 operations = (
                     m.ProposalOperationDto.model_validate(op) for op in proposal["operations"]
                 )

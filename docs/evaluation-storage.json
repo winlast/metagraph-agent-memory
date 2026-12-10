@@ -1,0 +1,13 @@
+{
+  "current": {
+    "elements": 80,
+    "memory_writes": 200,
+    "graph_state_bytes": 0
+  },
+  "sqlite": "3.45.1",
+  "baseline": {
+    "elements": 80,
+    "memory_writes": 200,
+    "graph_state_bytes": 7603400
+  }
+}
